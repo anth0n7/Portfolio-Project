@@ -44,7 +44,7 @@ Phones get the whole experience, including the room, framed for a tall screen.
 
 **The sidekick.** A made-up purple creature with floppy ears. It is sleepy, it lies on the floor (not on the player), and it must not look goofy. It needs a proper design pass.
 
-**The tapes.** Each has its own color, a hand-lettered name and one sticker that makes sense for what it is. There is no separate cover art. Proposed stickers, not yet approved:
+**The tapes.** Each has its own color, a hand-lettered name and one sticker that makes sense for what it is. There is no separate cover art. Approved stickers:
 
 - Anthony: headphones, like the character's.
 - Job Search Copilot: a briefcase.
