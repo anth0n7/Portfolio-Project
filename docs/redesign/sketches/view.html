@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Redesign sketches</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap">
+<style>body{margin:16px;font:16px system-ui}canvas{display:none}img{display:block;max-width:100%;max-height:85vh;margin-top:12px;filter:saturate(.7)}button{font:inherit;margin-right:6px}</style>
+<nav></nav><img id="out" alt="Rendered sketch">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// Serve from the repo root: npx http-server . then open /docs/redesign/sketches/view.html
+window.SHOT = new Image();
+SHOT.src = '/src/assets/projects/jsc-Applications.png';
+await SHOT.decode();
+await Promise.all(['700', '500'].map((w) => document.fonts.load(w + ' 40px Fredoka')));
+await import('./sketches.js');
+const scenes = { roomWide: [1280, 800], pick: [1280, 800], panel: [1280, 800], roomPhone: [600, 1200], pickPhone: [600, 1200], panelPhone: [600, 1200] };
+const show = (k) => { document.querySelector('#out').src = window.draw(k, ...scenes[k]); };
+for (const k in scenes) {
+  const b = document.createElement('button');
+  b.textContent = k;
+  b.onclick = () => show(k);
+  document.querySelector('nav').append(b);
+}
+show('roomWide');
+</script>
+</html>
