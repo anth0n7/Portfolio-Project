@@ -56,7 +56,7 @@ Each project has its own link that opens the room with that tape selected. The s
 
 **The sidekick:** it breathes while asleep. When it's clicked, an ear twitches, then it lifts its head, opens its eyes and stretches, before slowly falling asleep again. It sometimes reacts while visitors browse. It should feel like a pet living in the room, not a button shaped like an animal.
 
-**Anthony** blinks every few seconds. Clicking his name in the corner puts away any open tape, without reloading the page.
+**Anthony** looks around the room when clicked, on wide screens (2026-12-18). It plays a video made with Hailuo's image-to-video tool, starting from the room picture so it's the same art (`docs/redesign/room/anthony-look/video.mp4`, built by `art/room/look.py`). Drawings of him made separately looked pasted on, and bending only moved his eyes. Phones need a second video made from `reference-tall.png`; a video of the bunny waking up, startled and grumpy, would replace its bending animation the same way. Anthony blinks every few seconds. Clicking his name in the corner puts away any open tape, without reloading the page.
 
 **Small surprises:** the lamp (or the moon button in the corner) switches the light off: the room dims and moonlight falls through the window. Lit windows in the skyline go dark now and then. While a tape plays, the deck glows and the speakers pump.
 

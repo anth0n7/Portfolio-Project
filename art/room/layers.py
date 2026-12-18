@@ -60,6 +60,10 @@ SCENES = {
                  [(756, 343.2), (761, 343.6), (767, 342.8), (773, 340.8), (779, 338.2), (784, 335.4), (788.5, 332.6)]),
             ],
             "patch": (690, 322, 797, 374),
+            # Roughly around him (head, hoodie and crossed legs), for clicking him.
+            "body": [(660, 260), (740, 240), (820, 260), (840, 330), (830, 400), (900, 440), (940, 560), (1000, 620),
+                     (1060, 700), (1050, 800), (980, 835), (640, 835), (560, 740), (580, 640), (610, 560), (620, 440),
+                     (670, 400), (650, 330)],
         },
         "player": [(140, 497), (160, 489), (268, 487), (270, 481), (420, 481), (423, 505), (428, 511), (470, 512), (476, 522),
                    (491, 530), (495, 672), (140, 672)],
@@ -95,6 +99,9 @@ SCENES = {
             ],
             "patch": (362, 774, 466, 824),
             "grow": 3,  # this picture's lids are drawn thicker than the outlines: take in dark ink this close to them
+            "body": [(330, 710), (380, 690), (430, 710), (450, 780), (440, 840), (560, 850), (620, 900), (640, 1000),
+                     (650, 1080), (710, 1150), (700, 1250), (640, 1285), (300, 1285), (240, 1220), (250, 1120),
+                     (280, 1060), (290, 900), (320, 850), (320, 780)],
         },
         "player": [(84, 796), (98, 788), (125, 789), (225, 812), (232, 821), (279, 836), (283, 966), (84, 966)],
         "lamp": [(78, 541), (95, 540), (112, 550), (125, 572), (140, 590), (165, 612), (185, 638), (192, 660), (180, 668),
@@ -297,6 +304,8 @@ def build(scene, spec):
     canvas = pic.copy()
     canvas[py0:py1, px0:px1] = np.array(big.resize((px1 - px0, py1 - py0), Image.LANCZOS))
     save_layer("anthony-blink", ndi.binary_dilation(opening, iterations=3), source=canvas, feather=1.2)
+
+    save_layer("anthony", poly_mask(a["body"]), keep=False)  # only its outline is used, for the click area
 
     # --- Objects that light up on hover --------------------------------------------------------------
     save_layer("player", poly_mask(spec["player"]))
