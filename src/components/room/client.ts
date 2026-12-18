@@ -1,0 +1,194 @@
+// The room's behaviour outside the tapes: the lamp, the bunny, sound and the phone view.
+// Tapes.tsx handles the cassettes; the two talk through `room:*` events on the document.
+import gsap from 'gsap';
+import { TALL_QUERY, activeScene } from './scene';
+import { isMuted, setMuted, sfx } from './sound';
+
+const root = document.documentElement;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const k = reduced ? 0 : 1;
+
+// ---------- Phone view: the room pans sideways so what's being used is on screen ----------
+// (Only on tall screens, which show the tall picture and may be narrower than it. Wide screens never pan.)
+const viewport = document.querySelector<HTMLElement>('[data-room-viewport]')!;
+const tall = matchMedia(TALL_QUERY);
+function look(x: number, smooth = true) {
+  if (!tall.matches) return;
+  const left = (x / activeScene().W) * viewport.scrollWidth - viewport.clientWidth / 2;
+  viewport.scrollTo({ left, behavior: smooth && !reduced ? 'smooth' : 'auto' });
+}
+look(activeScene().LOOK.anthony, false);
+document.addEventListener('room:look', (e) => look((e as CustomEvent<number>).detail));
+tall.addEventListener('change', () => (tall.matches ? look(activeScene().LOOK.anthony, false) : viewport.scrollTo({ left: 0 })));
+// On wide screens the room never scrolls, even when keyboard focus lands on something half off-screen.
+viewport.addEventListener('scroll', () => {
+  if (!tall.matches && (viewport.scrollLeft || viewport.scrollTop)) viewport.scrollTo({ left: 0, top: 0 });
+}, { passive: true });
+
+// ---------- Only the picture that's showing loads the bunny's images ----------
+// (Plain images do this by themselves: they load lazily, and the other picture is hidden.)
+function fillImages() {
+  document.querySelectorAll<HTMLElement>('.scene-art').forEach((art) => {
+    if (art.offsetParent === null) return;
+    art.querySelectorAll<SVGElement>('[data-href]').forEach((el) => el.setAttribute('href', el.dataset.href!));
+  });
+}
+fillImages();
+tall.addEventListener('change', fillImages);
+
+// ---------- The name in the corner ----------
+// It links home, which is this page, so instead of reloading it puts away any open tape and looks back at Anthony.
+document.querySelector('[data-home]')?.addEventListener('click', (e) => {
+  e.preventDefault();
+  document.dispatchEvent(new CustomEvent('room:reset'));
+  look(activeScene().LOOK.anthony);
+});
+
+// ---------- Clicks on things in the room ----------
+/**
+ * Runs `act` on a click, but not on the second click of a double-click: a double-click counts as one click.
+ * (Otherwise it opens the tapes and puts them straight back, or switches the lamp off and on again.)
+ * Clicks from the keyboard have no count, so they always act.
+ */
+const onClick = (el: Element | null, act: () => void) =>
+  el?.addEventListener('click', (e) => {
+    if ((e as MouseEvent).detail <= 1) act();
+  });
+
+function select(id: string) {
+  if (id === 'lamp') toggleLamp();
+  else if (id === 'bunny') poke();
+  else document.dispatchEvent(new CustomEvent('room:select', { detail: id }));
+}
+document.querySelectorAll<HTMLElement>('[data-hotspot]').forEach((b) => onClick(b, () => select(b.dataset.hotspot!)));
+document.querySelectorAll<HTMLElement>('[data-opens]').forEach((b) => onClick(b, () => select(b.dataset.opens!)));
+
+// ---------- The lamp ----------
+const lampButtons = document.querySelectorAll('[data-hotspot="lamp"], [data-lamp-toggle]');
+function toggleLamp() {
+  const on = root.dataset.lamp === 'off';
+  if (on) delete root.dataset.lamp;
+  else root.dataset.lamp = 'off';
+  lampButtons.forEach((b) => b.setAttribute('aria-pressed', String(on)));
+  sfx('switch');
+}
+onClick(document.querySelector('[data-lamp-toggle]'), toggleLamp);
+
+// ---------- Sound ----------
+const soundButton = document.querySelector<HTMLElement>('[data-sound]')!;
+const showSound = () => soundButton.setAttribute('aria-pressed', String(!isMuted()));
+showSound();
+onClick(soundButton, () => {
+  setMuted(!isMuted());
+  showSound();
+  sfx('switch');
+});
+
+// ---------- The bunny ----------
+// The bunny moves by bending the picture (an SVG displacement filter set up in RoomArt.astro), so no part of it
+// is a cut-out. `pose` says how far each part is moved, in picture pixels: the rise and fall of breathing, the
+// head lifting, and each ear's tip sliding out along the ear. Poked, it flicks an ear, opens its eyes, lifts
+// its head and stretches, then slowly drifts back to sleep. There's a bunny in each picture of the room (only
+// one shows at a time); both follow the same pose, and a picture without a map for an ear just skips it.
+const pets = [...document.querySelectorAll<HTMLElement>('[data-hotspot="bunny"]')];
+const eyes = pets.map((p) => p.querySelector<SVGElement>('.awake')!);
+const bends = pets.flatMap((p) => [...p.querySelectorAll<SVGElement>('[data-bend]')]);
+const pose = { breath: 0, lift: 0, earR: 0, earL: 0 };
+const shown = new Map<SVGElement, string>();
+// The filter moves a pixel by half its scale at full strength.
+function drawPose() {
+  const want: Record<string, number> = { lift: pose.breath + pose.lift, earR: pose.earR, earL: pose.earL };
+  for (const b of bends) {
+    const v = (2 * want[b.dataset.bend!]).toFixed(2);
+    if (v !== shown.get(b)) {
+      b.setAttribute('scale', v);
+      shown.set(b, v);
+    }
+  }
+}
+gsap.ticker.add(drawPose);
+if (!reduced) gsap.to(pose, { breath: 2, duration: 2.1, ease: 'sine.inOut', yoyo: true, repeat: -1 });
+
+const SLEEPING = 'The bunny, asleep. Poke it.';
+const isAwake = () => 'awake' in pets[0].dataset;
+function setAwake(awake: boolean) {
+  for (const p of pets) {
+    if (awake) p.dataset.awake = '';
+    else delete p.dataset.awake;
+    p.setAttribute('aria-label', awake ? 'The bunny, awake.' : SLEEPING);
+  }
+}
+let wake: gsap.core.Timeline | null = null;
+
+/** A quick flick of one ear: out, back a little past rest, and settle. */
+function flick(ear: 'earR' | 'earL', size = 5) {
+  return gsap
+    .timeline()
+    .to(pose, { [ear]: size, duration: 0.1 * k, ease: 'power2.out' })
+    .to(pose, { [ear]: -size * 0.3, duration: 0.14 * k, ease: 'sine.inOut' })
+    .to(pose, { [ear]: size * 0.15, duration: 0.14 * k, ease: 'sine.inOut' })
+    .to(pose, { [ear]: 0, duration: 0.3 * k, ease: 'sine.out' });
+}
+
+function sleep() {
+  gsap
+    .timeline()
+    .to(eyes, { opacity: 0, duration: 1.6 * k, ease: 'sine.in' })
+    .to(pose, { lift: 0, duration: 1.8 * k, ease: 'sine.inOut' }, 0.2 * k)
+    .call(() => setAwake(false));
+}
+
+function poke() {
+  if (isAwake()) {
+    // Poked again while awake: an annoyed ear flick and a little hop.
+    flick('earL', 4);
+    gsap.timeline().to(pose, { lift: 11, duration: 0.14 * k, ease: 'power2.out' }).to(pose, { lift: 6, duration: 0.45 * k, ease: 'sine.inOut' });
+    return;
+  }
+  setAwake(true);
+  wake?.kill();
+  wake = gsap
+    .timeline({ onComplete: sleep })
+    .add(flick('earR'))
+    .to(eyes, { opacity: 1, duration: 0.3 * k, ease: 'sine.out' }, 0.3 * k) // eyes open
+    .to(pose, { lift: 6, duration: 0.7 * k, ease: 'sine.out' }, 0.3 * k) // head up
+    .to(pose, { lift: 11, earR: 8, earL: 8, duration: 0.9 * k, ease: 'sine.inOut' }, '+=0.3') // a long stretch
+    .to(pose, { lift: 6, earR: 0, earL: 0, duration: 1 * k, ease: 'sine.inOut' }, '+=0.35')
+    .to(eyes, { opacity: 0, duration: 0.07 }, '+=0.8') // blink
+    .to(eyes, { opacity: 1, duration: 0.1 }, '+=0.1')
+    .to({}, { duration: 2.2 });
+}
+
+// ---------- Anthony blinks now and then ----------
+const lids = document.querySelectorAll<HTMLElement>('[data-blink]'); // one per picture of the room
+const blink = () => gsap.timeline().to(lids, { opacity: 1, duration: 0.06 }).to(lids, { opacity: 0, duration: 0.1 }, '+=0.08');
+function blinkLater() {
+  setTimeout(() => {
+    if (!document.hidden) {
+      blink();
+      if (Math.random() < 0.2) setTimeout(blink, 320); // sometimes twice
+    }
+    blinkLater();
+  }, 2500 + Math.random() * 4500);
+}
+if (!reduced) blinkLater();
+
+// A sleepy ear flick every so often, and one when a tape clicks into the player.
+function idleFlick() {
+  setTimeout(() => {
+    if (!isAwake() && !reduced && !document.hidden) flick(Math.random() < 0.5 ? 'earR' : 'earL', 3.5);
+    idleFlick();
+  }, 9000 + Math.random() * 14000);
+}
+idleFlick();
+
+// "Stop music" quiets the room too: the speakers and the deck's glow rest while the music is stopped.
+document.addEventListener('room:music', (e) => root.toggleAttribute('data-music-off', !(e as CustomEvent<boolean>).detail));
+
+document.addEventListener('room:playing', (e) => {
+  const slug = (e as CustomEvent<string | null>).detail;
+  if (slug) {
+    root.dataset.playing = slug;
+    if (!isAwake()) flick('earL', 4); // the ear nearest the player
+  } else delete root.dataset.playing;
+});

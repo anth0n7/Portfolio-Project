@@ -1,49 +1,28 @@
 ---
-import '../styles/global.css';
+// Layout for the pages outside the room (the case studies), in the room's night colours.
+import Head from '../components/Head.astro';
 import { site } from '../data/site';
 
 interface Props { title?: string; description?: string; }
-const { title, description = site.tagline } = Astro.props;
-const fullTitle = title ? `${title} · ${site.name}` : `${site.name} · ${site.role}`;
-const canonical = new URL(Astro.url.pathname, site.url).href;
-const ogImage = new URL('/og.png', site.url).href;
-const ogAlt = `${site.name}, ${site.role}`;
+const { title, description } = Astro.props;
 ---
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{fullTitle}</title>
-    <meta name="description" content={description} />
-    <meta name="theme-color" content="#f6f6f7" />
-    <link rel="canonical" href={canonical} />
-    <link rel="icon" href="/favicon.ico" sizes="48x48" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content={fullTitle} />
-    <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={ogImage} />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content={ogAlt} />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content={ogImage} />
+    <Head title={title} description={description} />
   </head>
   <body class="min-h-screen font-sans text-fg antialiased">
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-fg focus:px-4 focus:py-2 focus:text-bg">Skip to content</a>
 
     <nav aria-label="Main" class="fixed inset-x-0 top-0 z-20 border-b border-line bg-bg/80 backdrop-blur">
       <div class="mx-auto flex h-14 max-w-5xl items-center justify-between px-5 text-sm">
-        <a href="/" class="font-semibold tracking-tight" aria-label={`AT, ${site.name} home`}>AT</a>
-        <div class="flex gap-5 text-muted sm:gap-6">
-          <a href="/#work" class="hover:text-fg">Work</a>
-          <a href="/#about" class="hover:text-fg">About</a>
-          <a href="/#contact" class="hover:text-fg">Contact</a>
-          <a href={site.resume} class="text-fg">Resume ↗</a>
+        <a href="/" class="leading-tight" aria-label={`${site.name}, home`}>
+          <span class="font-semibold">{site.name}</span>
+        </a>
+        <div class="flex items-center gap-5 text-muted sm:gap-6">
+          <a href="/" class="hover:text-fg">The room</a>
+          <a href={site.github} target="_blank" rel="noopener noreferrer" class="hover:text-fg">GitHub ↗</a>
+          <a href={site.resume} class="text-fg">Résumé</a>
         </div>
       </div>
     </nav>
@@ -51,7 +30,7 @@ const ogAlt = `${site.name}, ${site.role}`;
     <slot />
 
     <footer class="mx-auto max-w-5xl px-5 pb-12 pt-4 text-sm text-muted">
-      © {new Date().getFullYear()} {site.name}
+      © {new Date().getFullYear()} {site.name} · <a href={`mailto:${site.email}`} class="hover:text-fg">{site.email}</a>
     </footer>
   </body>
 </html>

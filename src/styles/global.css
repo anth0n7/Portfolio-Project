@@ -1,37 +1,40 @@
 @import "tailwindcss";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
+@import "@fontsource/patrick-hand";
+@import "@fontsource/patrick-hand-sc/latin-400.css";
 
 /*
- * Palette: "Porcelain & Signal Red". Every colour lives here, so a re-skin means editing this block only.
- * --color-accent is for decoration (particles, large shapes). --color-accent-strong is for text and
- * buttons: it is the same hue, darkened to pass WCAG AA (4.5:1) on both bg and surface.
+ * Palette: "Night room", taken from the room illustration (docs/redesign/room/reference.png).
+ * Every colour lives here, so a re-skin means editing this block only. Text colours pass WCAG AA on bg and surface.
+ * ink is the illustration's outline colour; paper and lilac are the light tones of its night lighting.
  */
 @theme {
-  --color-bg: #f6f6f7;
-  --color-surface: #ffffff;
-  --color-fg: #121214;
-  --color-muted: #63636b;
-  --color-line: #e2e2e6;
-  --color-accent: #e5383b;
-  --color-accent-strong: #c92a2d;
-  --color-on-accent: #ffffff;
+  --color-bg: #160c2e;
+  --color-surface: #221440;
+  --color-fg: #f1eaff;
+  --color-muted: #b4a8d8;
+  --color-line: #3a2a63;
+  --color-accent: #c3a6ff;
+  --color-accent-strong: #d6c4ff;
+  --color-on-accent: #160c2e;
+
+  --color-ink: #0d0720;
+  --color-paper: #f1eaff;
+  --color-lilac: #c3a6ff;
 
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, monospace;
+  --font-hand: "Patrick Hand", "Comic Sans MS", cursive;
 }
 
 @layer base {
-  html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; color-scheme: light; }
+  html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; color-scheme: dark; }
   body { background: var(--color-bg); color: var(--color-fg); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   ::selection { background: color-mix(in srgb, var(--color-accent) 22%, transparent); }
   :focus-visible { outline: 2px solid var(--color-accent-strong); outline-offset: 3px; border-radius: 4px; }
   @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition-duration: 0.01ms !important; } }
 }
-
-/* Hero: the plain-text name is the fallback (no JS, slow JS) and fades out once the particles are drawn. */
-.hero-text { transition: opacity 0.5s ease; }
-html[data-hero-ready] .hero-text { opacity: 0; }
 
 /* Case study body (rendered from Markdown) */
 .prose-cs { max-width: 42rem; font-size: 1.0625rem; line-height: 1.75; }

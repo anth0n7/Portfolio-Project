@@ -13,15 +13,15 @@ export async function getStaticPaths() {
 
 const { project, next } = Astro.props;
 const { Content } = await render(project);
-const { title, kind, summary, tech, links, gallery } = project.data;
+const { title, kind, summary, tech, links, gallery, oldScreenshots } = project.data;
 ---
 <Base title={title} description={summary}>
   <main id="main" class="mx-auto max-w-5xl px-5 pb-24 pt-28">
-    <a href="/#work" class="text-sm text-muted hover:text-fg">← All work</a>
+    <a href={`/?tape=${project.id}`} class="text-sm text-muted hover:text-fg">← Back to the room</a>
 
     <header class="mt-8 max-w-3xl">
       <p class="font-mono text-xs uppercase tracking-[.14em] text-accent-strong">{kind} · Case study</p>
-      <h1 class="mt-3 text-5xl font-semibold tracking-tight md:text-6xl">{title}</h1>
+      <h1 class="mt-3 font-hand text-6xl leading-none md:text-7xl">{title}</h1>
       <p class="mt-5 text-xl leading-relaxed text-muted">{summary}</p>
       <ul class="mt-6 flex flex-wrap gap-1.5" aria-label="Built with">
         {tech.map((t) => <li class="rounded-md border border-line px-2 py-0.5 font-mono text-xs text-muted">{t}</li>)}
@@ -36,7 +36,8 @@ const { title, kind, summary, tech, links, gallery } = project.data;
     {gallery.length > 0 && (
       <section aria-label="Screenshots" class="mt-14 grid gap-6 md:grid-cols-2">
         {gallery.map((g) => (
-          <figure>
+          <figure class="relative">
+            {oldScreenshots && <span class="absolute left-2 top-2 z-10 rounded-md bg-[#ffd479] px-2 py-0.5 font-mono text-[11px] font-semibold text-ink">Placeholder: old screenshot</span>}
             <Image src={g.src} alt={g.alt} widths={[480, 720, 960]} sizes="(min-width: 768px) 480px, 100vw" class="aspect-[4/3] w-full rounded-xl border border-line object-cover object-top" />
             <figcaption class="mt-2 text-sm text-muted">{g.caption}</figcaption>
           </figure>
