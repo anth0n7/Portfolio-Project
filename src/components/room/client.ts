@@ -58,9 +58,19 @@ const onClick = (el: Element | null, act: () => void) =>
 function select(id: string) {
   if (id === 'lamp') toggleLamp();
   else if (id === 'bunny') poke();
+  else if (id === 'anthony') void glance();
   else document.dispatchEvent(new CustomEvent('room:select', { detail: id }));
 }
 document.querySelectorAll<HTMLElement>('[data-hotspot]').forEach((b) => onClick(b, () => select(b.dataset.hotspot!)));
+
+// On touch screens a tap flashes the thing's glow and lets it fade, rather than leaving it lit over what happens.
+document.querySelectorAll<HTMLElement>('[data-hotspot]').forEach((b) =>
+  b.addEventListener('pointerup', (e) => {
+    if (e.pointerType === 'mouse') return;
+    b.dataset.tapped = '';
+    setTimeout(() => delete b.dataset.tapped, 250);
+  }),
+);
 document.querySelectorAll<HTMLElement>('[data-opens]').forEach((b) => onClick(b, () => select(b.dataset.opens!)));
 
 // ---------- The lamp ----------
@@ -92,6 +102,7 @@ onClick(soundButton, () => {
 // one shows at a time); both follow the same pose, and a picture without a map for an ear just skips it.
 const pets = [...document.querySelectorAll<HTMLElement>('[data-hotspot="bunny"]')];
 const eyes = pets.map((p) => p.querySelector<SVGElement>('.awake')!);
+const startles = pets.map((p) => p.querySelector<HTMLElement>('.startle')!);
 const bends = pets.flatMap((p) => [...p.querySelectorAll<SVGElement>('[data-bend]')]);
 const pose = { breath: 0, lift: 0, earR: 0, earL: 0 };
 const shown = new Map<SVGElement, string>();
@@ -142,26 +153,72 @@ function poke() {
   if (isAwake()) {
     // Poked again while awake: an annoyed ear flick and a little hop.
     flick('earL', 4);
-    gsap.timeline().to(pose, { lift: 11, duration: 0.14 * k, ease: 'power2.out' }).to(pose, { lift: 6, duration: 0.45 * k, ease: 'sine.inOut' });
+    gsap.timeline().to(pose, { lift: 20, duration: 0.14 * k, ease: 'power2.out' }).to(pose, { lift: 8, duration: 0.45 * k, ease: 'sine.inOut' });
     return;
   }
   setAwake(true);
   wake?.kill();
   wake = gsap
     .timeline({ onComplete: sleep })
-    .add(flick('earR'))
-    .to(eyes, { opacity: 1, duration: 0.3 * k, ease: 'sine.out' }, 0.3 * k) // eyes open
-    .to(pose, { lift: 6, duration: 0.7 * k, ease: 'sine.out' }, 0.3 * k) // head up
-    .to(pose, { lift: 11, earR: 8, earL: 8, duration: 0.9 * k, ease: 'sine.inOut' }, '+=0.3') // a long stretch
-    .to(pose, { lift: 6, earR: 0, earL: 0, duration: 1 * k, ease: 'sine.inOut' }, '+=0.35')
+    // Startled: eyes snap open, a hop, both ears flick, and a "!" pops up.
+    .to(eyes, { opacity: 1, duration: 0.08 }, 0)
+    .to(pose, { lift: 22, duration: 0.13 * k, ease: 'power2.out' }, 0)
+    .to(pose, { lift: 8, duration: 0.5 * k, ease: 'bounce.out' }, 0.13 * k)
+    .add(flick('earR', 12), 0)
+    .add(flick('earL', 12), 0.06 * k)
+    .fromTo(startles, { opacity: 0, scale: 0.4, y: '40%' }, { opacity: 1, scale: 1, y: '0%', duration: 0.22 * k, ease: 'back.out(3)' }, 0.02)
+    .to(startles, { opacity: 0, y: '-30%', duration: 0.5 * k, ease: 'sine.in' }, 1.1 * k)
+    .to(pose, { lift: 16, earR: 20, earL: 20, duration: 0.9 * k, ease: 'sine.inOut' }, '+=0.2') // a long stretch
+    .to(pose, { lift: 8, earR: 0, earL: 0, duration: 1 * k, ease: 'sine.inOut' }, '+=0.35')
     .to(eyes, { opacity: 0, duration: 0.07 }, '+=0.8') // blink
     .to(eyes, { opacity: 1, duration: 0.1 }, '+=0.1')
     .to({}, { duration: 2.2 });
 }
 
+// ---------- Anthony looks around when clicked ----------
+// A video made from the room picture (art/room/look.py), cropped to him and masked softly into the picture. It fades
+// in and out, since the video's first and last frames aren't quite the picture. He doesn't blink meanwhile (the
+// blink is drawn for the picture's face). The video loads once the page has, so the first click doesn't wait.
+const looks = [...document.querySelectorAll<HTMLVideoElement>('.look')];
+const visibleLook = () => looks.find((l) => l.offsetParent !== null);
+const ready = new Map<HTMLVideoElement, Promise<void>>();
+function loadVideo(el: HTMLVideoElement) {
+  if (!ready.has(el)) {
+    ready.set(el, new Promise<void>((resolve, reject) => {
+      el.addEventListener('canplaythrough', () => resolve(), { once: true });
+      el.addEventListener('error', () => reject(el.error), { once: true });
+      el.preload = 'auto';
+      el.src = el.dataset.src!;
+      el.load();
+    }));
+  }
+  return ready.get(el)!;
+}
+addEventListener('load', () => setTimeout(() => visibleLook() && loadVideo(visibleLook()!).catch(() => {}), 1500));
+
+let looking: gsap.core.Timeline | null = null;
+let busy = false; // from the click until he's done (including any wait for the video)
+async function glance() {
+  const el = visibleLook();
+  if (!el || reduced || busy) return;
+  busy = true;
+  try {
+    await loadVideo(el);
+    el.currentTime = 0;
+    await el.play();
+  } catch {
+    busy = false;
+    return;
+  }
+  looking = gsap
+    .timeline({ onComplete: () => void (busy = false) })
+    .to(el, { opacity: 1, duration: 0.35 })
+    .to(el, { opacity: 0, duration: 0.45 }, el.duration - 0.2);
+}
+
 // ---------- Anthony blinks now and then ----------
 const lids = document.querySelectorAll<HTMLElement>('[data-blink]'); // one per picture of the room
-const blink = () => gsap.timeline().to(lids, { opacity: 1, duration: 0.06 }).to(lids, { opacity: 0, duration: 0.1 }, '+=0.08');
+const blink = () => !looking?.isActive() && gsap.timeline().to(lids, { opacity: 1, duration: 0.06 }).to(lids, { opacity: 0, duration: 0.1 }, '+=0.08');
 function blinkLater() {
   setTimeout(() => {
     if (!document.hidden) {

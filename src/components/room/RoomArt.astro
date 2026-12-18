@@ -5,6 +5,7 @@
 import { Image, getImage } from 'astro:assets';
 import { SCENES, atStyle, within, type Box, type LayerName, type SceneName } from './scene';
 import Sign from './Sign.astro';
+import lookData from './look.json';
 
 interface Props { scene: SceneName; }
 const s = SCENES[Astro.props.scene];
@@ -21,6 +22,9 @@ const otherScreens = s.name === 'wide' ? '(orientation: portrait)' : '(orientati
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
 const bunny = L('bunny');
+// The "!" when the bunny is woken sits above its head, which is in a different place in each picture's bunny box.
+const eyesBox = L('bunny-awake');
+const startleAt = `left:${(((eyesBox.x + eyesBox.w / 2 - bunny.x) / bunny.w) * 100).toFixed(1)}%;top:${(((eyesBox.y - bunny.y) / bunny.h) * 100 - 97).toFixed(1)}%`;
 const player = L('player');
 // The bunny's art is the picture around it, bent by an SVG filter (see client.ts). Its coordinates are picture pixels.
 const art = L('bunny-art');
@@ -30,6 +34,16 @@ const petGlow = await webp('bunny-glow');
 const MAPS: Record<string, string> = { lift: 'bunny-lift', earR: 'bunny-ear-r', earL: 'bunny-ear-l' };
 const bends = s.bends.map((id) => ({ id, map: file(MAPS[id]).src }));
 const filterId = `pet-bend-${s.name}`;
+// Anthony looking around (art/room/look.py): a video made from this picture, cropped to him and the still room just
+// around him, with a mask that softens its edge into the picture. client.ts plays it. Only pictures with a video
+// have it, and only they make him clickable.
+type Look = Box & { frames: number; fps: number };
+const look = (lookData as Record<string, Look>)[s.name];
+const lookVideos = import.meta.glob<string>('../../assets/room/look/*.mp4', { eager: true, query: '?url', import: 'default' });
+const lookMasks = import.meta.glob<ImageMetadata>('../../assets/room/look/*-mask.png', { eager: true, import: 'default' });
+const lookVideo = look && lookVideos[`../../assets/room/look/${s.name}.mp4`];
+const lookMask = look && lookMasks[`../../assets/room/look/${s.name}-mask.png`].src;
+const anthony = L('anthony');
 // A few lit windows in the skyline go dark now and then, each on its own slow cycle.
 const flicker = s.lights.map((l, i) => ({ ...l, dur: 13 + ((i * 7) % 11) * 1.7, delay: -((i * 5.3) % 13) }));
 ---
@@ -38,6 +52,18 @@ const flicker = s.lights.map((l, i) => ({ ...l, dur: 13 + ((i * 7) % 11) * 1.7, 
     <source media={otherScreens} srcset={BLANK} />
     <img src={plate.src} srcset={plate.srcSet.attribute} sizes={s.name === 'wide' ? 'max(100vw, 177.7svh)' : 'max(100vw, 56.3svh)'} alt="" class="plate" fetchpriority="high" draggable="false" />
   </picture>
+  {look && (
+    <video
+      class="look"
+      data-src={lookVideo}
+      muted
+      playsinline
+      disablepictureinpicture
+      preload="none"
+      style={`${place(look)};mask-image:url(${lookMask});-webkit-mask-image:url(${lookMask})`}
+      aria-hidden="true"
+    ></video>
+  )}
   <Image src={file('anthony-blink')} alt="" class="blink" data-blink style={place(L('anthony-blink'))} />
 
   <!-- Light in the room -->
@@ -55,6 +81,13 @@ const flicker = s.lights.map((l, i) => ({ ...l, dur: 13 + ((i * 7) % 11) * 1.7, 
     <svg class="hit" viewBox={`0 0 ${L('lamp').w} ${L('lamp').h}`} preserveAspectRatio="none" aria-hidden="true"><polygon points={L('lamp').hit} /></svg>
     <span class="tip" aria-hidden="true">Lights</span>
   </button>
+
+  {look && (
+    <button type="button" class="obj" data-hotspot="anthony" aria-label="Anthony. Make him look around." style={place(anthony)}>
+      <svg class="hit" viewBox={`0 0 ${anthony.w} ${anthony.h}`} preserveAspectRatio="none" aria-hidden="true"><polygon points={anthony.hit} /></svg>
+      <span class="tip" aria-hidden="true">Look around</span>
+    </button>
+  )}
 
   <button type="button" class="obj" data-hotspot="player" aria-label="Cassette player" style={place(player)}>
     <Image src={file('player')} alt="" class="hl" />
@@ -82,6 +115,7 @@ const flicker = s.lights.map((l, i) => ({ ...l, dur: 13 + ((i * 7) % 11) * 1.7, 
       </g>
     </svg>
     <span class="zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span>
+    <span class="startle" aria-hidden="true" style={startleAt}>!</span>
     <svg class="hit" viewBox={`0 0 ${bunny.w} ${bunny.h}`} preserveAspectRatio="none" aria-hidden="true"><polygon points={bunny.hit} /></svg>
   </button>
 
@@ -144,7 +178,10 @@ const flicker = s.lights.map((l, i) => ({ ...l, dur: 13 + ((i * 7) % 11) * 1.7, 
     transition: opacity 0.2s ease;
     pointer-events: none;
   }
-  .obj:hover :global(.hl), .obj:focus-visible :global(.hl) { opacity: 1; }
+  /* Hover glows only with a real pointer: a tap would leave it stuck on over the animation. A tap flashes it
+     instead (data-tapped, set briefly by client.ts). */
+  .obj:focus-visible :global(.hl), .obj[data-tapped] :global(.hl) { opacity: 1; }
+  @media (hover: hover) { .obj:hover :global(.hl) { opacity: 1; } }
   .obj:focus-visible .hit polygon { stroke: rgb(214 196 255 / 0.9); stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-dasharray: 5 4; }
 
   .tip {
@@ -189,9 +226,11 @@ const flicker = s.lights.map((l, i) => ({ ...l, dur: 13 + ((i * 7) % 11) * 1.7, 
 
   /* ---------- The bunny (its movement is in client.ts) ---------- */
   .pet-art { position: absolute; overflow: visible; pointer-events: none; }
+  .look { pointer-events: none; opacity: 0; object-fit: fill; mask-size: 100% 100%; -webkit-mask-size: 100% 100%; }
   .pet .awake { opacity: 0; }
   .pet-glow { opacity: 0; transition: opacity 0.2s ease; }
-  .pet:hover .pet-glow, .pet:focus-visible .pet-glow { opacity: 1; }
+  .pet:focus-visible .pet-glow, .pet[data-tapped] .pet-glow { opacity: 1; }
+  @media (hover: hover) { .pet:hover .pet-glow { opacity: 1; } }
 
   .zzz { position: absolute; left: 60%; top: -6%; width: 20%; height: 50%; pointer-events: none; transition: opacity 0.4s ease; }
   .zzz i {
@@ -214,6 +253,19 @@ const flicker = s.lights.map((l, i) => ({ ...l, dur: 13 + ((i * 7) % 11) * 1.7, 
     100% { opacity: 0; translate: 70% -160%; }
   }
   .pet[data-awake] .zzz { opacity: 0; }
+  /* The "!" when it's woken, in the same lettering as its zzz. client.ts pops it. */
+  .startle {
+    position: absolute;
+    translate: -50% 0;
+    font-family: var(--font-hand);
+    font-size: clamp(30px, 3vw, 54px);
+    font-weight: 700;
+    line-height: 1;
+    color: #f1e8ff;
+    text-shadow: 0 0 10px rgb(180 140 255 / 0.9);
+    opacity: 0;
+    pointer-events: none;
+  }
 
   @media (prefers-reduced-motion: reduce) {
     .glow, .window-light, .speaker, .zzz i { animation: none !important; }
