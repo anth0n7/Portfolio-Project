@@ -1,0 +1,222 @@
+---
+// One picture of the room and everything laid over it: the light, the things you can use, the bunny, the
+// Projects note and the lamp-off night. Room.astro shows the wide picture on wide screens and the tall one on tall
+// screens; only the one that fits is displayed (and only its images load).
+import { Image, getImage } from 'astro:assets';
+import { SCENES, atStyle, within, type Box, type LayerName, type SceneName } from './scene';
+import Sign from './Sign.astro';
+
+interface Props { scene: SceneName; }
+const s = SCENES[Astro.props.scene];
+const files = import.meta.glob<ImageMetadata>('../../assets/room/layers/*/*.png', { eager: true, import: 'default' });
+const file = (name: string) => files[`../../assets/room/layers/${s.name}/${name}.png`];
+const webp = async (name: string) => (await getImage({ src: file(name), format: 'webp', quality: 92 })).src;
+const L = (n: LayerName) => s.layer(n);
+const place = (b: Box) => atStyle(b, s);
+const pos = (b: Box) => ({ x: b.x, y: b.y, width: b.w, height: b.h });
+
+// The background. A tiny blank image stands in on screens that show the other picture, so it isn't downloaded.
+const plate = await getImage({ src: file('plate'), widths: s.name === 'wide' ? [1000, 1672] : [600, 941], format: 'webp' });
+const otherScreens = s.name === 'wide' ? '(orientation: portrait)' : '(orientation: landscape)';
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+const bunny = L('bunny');
+const player = L('player');
+// The bunny's art is the picture around it, bent by an SVG filter (see client.ts). Its coordinates are picture pixels.
+const art = L('bunny-art');
+const petArt = await webp('bunny-art');
+const petAwake = await webp('bunny-awake');
+const petGlow = await webp('bunny-glow');
+const MAPS: Record<string, string> = { lift: 'bunny-lift', earR: 'bunny-ear-r', earL: 'bunny-ear-l' };
+const bends = s.bends.map((id) => ({ id, map: file(MAPS[id]).src }));
+const filterId = `pet-bend-${s.name}`;
+// A few lit windows in the skyline go dark now and then, each on its own slow cycle.
+const flicker = s.lights.map((l, i) => ({ ...l, dur: 13 + ((i * 7) % 11) * 1.7, delay: -((i * 5.3) % 13) }));
+---
+<div class="scene-art" data-scene={s.name}>
+  <picture>
+    <source media={otherScreens} srcset={BLANK} />
+    <img src={plate.src} srcset={plate.srcSet.attribute} sizes={s.name === 'wide' ? 'max(100vw, 177.7svh)' : 'max(100vw, 56.3svh)'} alt="" class="plate" fetchpriority="high" draggable="false" />
+  </picture>
+  <Image src={file('anthony-blink')} alt="" class="blink" data-blink style={place(L('anthony-blink'))} />
+
+  <!-- Light in the room -->
+  <div class="glow glow-lamp" style={place(s.glows.lamp)}></div>
+  <div class="glow glow-plus" style={place(s.glows.plus)}></div>
+  <div class="glow glow-moon" style={place(s.glows.moon)}></div>
+  <div class="glow glow-deck" style={place(s.glows.deck)}></div>
+  {flicker.map((l) => (
+    <span class="window-light" style={`${place(l)};background:${l.off};animation-duration:${l.dur}s;animation-delay:${l.delay}s`}></span>
+  ))}
+
+  <!-- Things in the room you can use. Each lights up along its own outline. -->
+  <button type="button" class="obj" data-hotspot="lamp" aria-label="Lamp" aria-pressed="true" style={place(L('lamp'))}>
+    <Image src={file('lamp')} alt="" class="hl" />
+    <svg class="hit" viewBox={`0 0 ${L('lamp').w} ${L('lamp').h}`} preserveAspectRatio="none" aria-hidden="true"><polygon points={L('lamp').hit} /></svg>
+    <span class="tip" aria-hidden="true">Lights</span>
+  </button>
+
+  <button type="button" class="obj" data-hotspot="player" aria-label="Cassette player" style={place(player)}>
+    <Image src={file('player')} alt="" class="hl" />
+    <Image src={file('speaker-l')} alt="" class="speaker" style={within(L('speaker-l'), player)} />
+    <Image src={file('speaker-r')} alt="" class="speaker" style={within(L('speaker-r'), player)} />
+    <svg class="hit" viewBox={`0 0 ${player.w} ${player.h}`} preserveAspectRatio="none" aria-hidden="true"><polygon points={player.hit} /></svg>
+    <span class="tip" aria-hidden="true">Play a tape</span>
+  </button>
+
+  <!-- The bunny sits under the shelf's highlight: its art reaches a little way into the shelf. -->
+  <button type="button" class="obj pet" data-hotspot="bunny" aria-label="The bunny, asleep. Poke it." style={place(bunny)}>
+    <!-- Its images are filled in by client.ts, only in the picture that's showing. Until then (or without
+         JavaScript) the bunny in the background picture shows through. -->
+    <svg class="pet-art" viewBox={`${art.x} ${art.y} ${art.w} ${art.h}`} style={within(art, bunny)} aria-hidden="true">
+      <filter id={filterId} filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" {...pos(art)} color-interpolation-filters="sRGB">
+        {bends.map((b, i) => [
+          <feImage data-href={b.map} {...pos(art)} preserveAspectRatio="none" result={`${b.id}-map`} />,
+          <feDisplacementMap data-bend={b.id} in={i ? bends[i - 1].id : 'SourceGraphic'} in2={`${b.id}-map`} scale="0" xChannelSelector="R" yChannelSelector="G" result={b.id} />,
+        ])}
+      </filter>
+      <g filter={`url(#${filterId})`}>
+        <image data-href={petArt} {...pos(art)} />
+        <image data-href={petAwake} {...pos(L('bunny-awake'))} class="awake" />
+        <image data-href={petGlow} {...pos(art)} class="pet-glow" />
+      </g>
+    </svg>
+    <span class="zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span>
+    <svg class="hit" viewBox={`0 0 ${bunny.w} ${bunny.h}`} preserveAspectRatio="none" aria-hidden="true"><polygon points={bunny.hit} /></svg>
+  </button>
+
+  <button type="button" class="obj" data-hotspot="shelf" aria-label="Shelf of tapes: projects" style={place(L('shelf'))}>
+    <Image src={file('shelf')} alt="" class="hl" />
+    <svg class="hit" viewBox={`0 0 ${L('shelf').w} ${L('shelf').h}`} preserveAspectRatio="none" aria-hidden="true"><polygon points={L('shelf').hit} /></svg>
+  </button>
+  <Sign style={place(s.sign)} />
+
+  <!-- Lamp off: the room dims (the bunny and sign too), the bulb goes dark, and moonlight falls through the window -->
+  <div class="night night-dim" style={`--dim: ${s.night.dim}`}></div>
+  <div class="night night-bulb" style={place(s.night.bulb)}></div>
+  <div class="night night-moonbeam"><span style={`clip-path: ${s.night.beam}`}></span></div>
+</div>
+
+<style>
+  .scene-art { position: absolute; inset: 0; }
+  .scene-art > :global(*) { position: absolute; }
+  .scene-art[data-scene='tall'] { display: none; }
+  @media (orientation: portrait) {
+    .scene-art[data-scene='wide'] { display: none; }
+    .scene-art[data-scene='tall'] { display: block; }
+  }
+  picture { inset: 0; }
+  .plate { width: 100%; height: 100%; user-select: none; }
+
+  /* ---------- Light ---------- */
+  .glow { pointer-events: none; mix-blend-mode: screen; border-radius: 50%; transition: opacity 0.6s ease; }
+  .glow-lamp { background: radial-gradient(closest-side at 45% 50%, rgb(255 120 220 / 0.28), transparent); animation: breathe-glow 6s ease-in-out infinite; }
+  .glow-plus { background: radial-gradient(closest-side, rgb(210 150 255 / 0.5), transparent); animation: breathe-glow 3.2s ease-in-out infinite; }
+  .glow-moon { background: radial-gradient(closest-side, rgb(220 205 255 / 0.4), transparent); animation: breathe-glow 8s ease-in-out infinite; }
+  .glow-deck { opacity: 0; background: radial-gradient(closest-side, rgb(200 150 255 / 0.75), transparent); }
+  :global(html[data-playing]:not([data-music-off])) .glow-deck { opacity: 1; animation: breathe-glow 1.3s ease-in-out infinite; }
+  @keyframes breathe-glow { 50% { opacity: 0.55; } }
+
+  .window-light { pointer-events: none; opacity: 0; animation: light-off linear infinite; }
+  @keyframes light-off { 0%, 78% { opacity: 0; } 79%, 93% { opacity: 0.92; } 94%, 100% { opacity: 0; } }
+
+  .night { pointer-events: none; inset: 0; opacity: 0; transition: opacity 0.7s ease; }
+  .night-dim { background: radial-gradient(var(--dim), #2c2160, #5b4fae 75%); mix-blend-mode: multiply; }
+  .night-bulb { inset: auto; background: radial-gradient(closest-side at 50% 50%, #3a2b78 30%, transparent); mix-blend-mode: multiply; border-radius: 50%; }
+  .night-moonbeam { mix-blend-mode: screen; filter: blur(clamp(14px, 2.4vw, 40px)); }
+  .night-moonbeam span { position: absolute; inset: 0; background: linear-gradient(to bottom, rgb(185 170 255 / 0.2), rgb(185 170 255 / 0.03)); }
+  :global(html[data-lamp='off']) .night { opacity: 1; }
+  :global(html[data-lamp='off']) .glow-lamp { opacity: 0; animation: none; }
+  :global(html[data-lamp='off']) .glow-moon { animation-duration: 5s; }
+
+  /* ---------- Things you can use ---------- */
+  .obj { pointer-events: none; background: none; border: 0; padding: 0; }
+  .obj:focus-visible { outline: none; }
+  .hit { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .hit polygon { fill: transparent; pointer-events: all; cursor: pointer; }
+  .obj :global(.hl) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    filter: brightness(1.3) saturate(1.1) drop-shadow(0 0 2px rgb(255 255 255 / 0.55)) drop-shadow(0 0 10px rgb(196 160 255 / 0.85));
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+  }
+  .obj:hover :global(.hl), .obj:focus-visible :global(.hl) { opacity: 1; }
+  .obj:focus-visible .hit polygon { stroke: rgb(214 196 255 / 0.9); stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-dasharray: 5 4; }
+
+  .tip {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 6px);
+    translate: -50% 4px;
+    rotate: -2deg;
+    white-space: nowrap;
+    padding: 1px 12px 2px;
+    background: #e9defa;
+    color: #0d0720;
+    font-family: var(--font-hand);
+    font-size: clamp(14px, 1.15vw, 19px);
+    border: 2px solid #0d0720;
+    border-radius: 4px;
+    box-shadow: 2px 3px 0 rgb(13 7 32 / 0.45);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, translate 0.2s ease;
+  }
+  .tip::before { /* a strip of tape holding the note */
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: -9px;
+    width: 34px;
+    height: 13px;
+    translate: -50% 0;
+    rotate: 4deg;
+    background: rgb(230 220 255 / 0.55);
+    border: 1px solid rgb(13 7 32 / 0.25);
+  }
+  .obj:hover .tip, .obj:focus-visible .tip { opacity: 1; translate: -50% 0; }
+
+  .speaker { position: absolute; pointer-events: none; }
+  :global(html[data-playing]:not([data-music-off])) .speaker { animation: pump 0.42s ease-in-out infinite alternate; }
+  @keyframes pump { to { scale: 1.045; } }
+
+  /* ---------- Anthony ---------- */
+  .blink { opacity: 0; pointer-events: none; }
+
+  /* ---------- The bunny (its movement is in client.ts) ---------- */
+  .pet-art { position: absolute; overflow: visible; pointer-events: none; }
+  .pet .awake { opacity: 0; }
+  .pet-glow { opacity: 0; transition: opacity 0.2s ease; }
+  .pet:hover .pet-glow, .pet:focus-visible .pet-glow { opacity: 1; }
+
+  .zzz { position: absolute; left: 60%; top: -6%; width: 20%; height: 50%; pointer-events: none; transition: opacity 0.4s ease; }
+  .zzz i {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    font-style: normal;
+    font-family: var(--font-hand);
+    font-size: clamp(12px, 1.1vw, 20px);
+    color: #d9c8ff;
+    text-shadow: 0 0 8px rgb(180 140 255 / 0.8);
+    opacity: 0;
+    animation: zzz 4.2s ease-out infinite;
+  }
+  .zzz i:nth-child(2) { animation-delay: 1.4s; font-size: clamp(14px, 1.3vw, 24px); }
+  .zzz i:nth-child(3) { animation-delay: 2.8s; font-size: clamp(16px, 1.5vw, 28px); }
+  @keyframes zzz {
+    0% { opacity: 0; translate: 0 0; }
+    15% { opacity: 1; }
+    100% { opacity: 0; translate: 70% -160%; }
+  }
+  .pet[data-awake] .zzz { opacity: 0; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .glow, .window-light, .speaker, .zzz i { animation: none !important; }
+    .zzz i:nth-child(3) { opacity: 0.8; translate: 40% -80%; }
+  }
+</style>

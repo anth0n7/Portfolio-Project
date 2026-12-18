@@ -1,0 +1,37 @@
+---
+// The taped-up "Projects" note with an arrow down to the shelf, as in the first room mock-up.
+// It only points: the shelf itself is what you click, so the note ignores the mouse and screen readers.
+// Drawn in a 234x178 box; `style` places that box in the room (scene.ts says where, per picture).
+interface Props { style: string; }
+const box = { w: 234, h: 178 };
+const PAPER = '#e6dcf7';
+const INK = '#0d0720';
+---
+<div class="sign" aria-hidden="true" style={Astro.props.style}>
+  <svg viewBox={`0 0 ${box.w} ${box.h}`} class="size-full overflow-visible">
+    <g class="sparks" stroke={PAPER} stroke-width="3" stroke-linecap="round">
+      <path d="M14 30 L4 24" /><path d="M20 16 L14 5" /><path d="M10 45 L-1 46" />
+    </g>
+    <g transform="rotate(-4 97 42)" class="note">
+      <rect x="22" y="14" width="152" height="58" rx="3" fill={PAPER} stroke={INK} stroke-width="2.5" />
+      <rect x="25" y="62" width="146" height="7" fill={INK} opacity="0.08" />
+      <text x="98" y="56" text-anchor="middle" font-family="'Patrick Hand', cursive" font-size="36" fill={INK}>Projects</text>
+      <rect x="12" y="8" width="34" height="13" fill="rgb(235 226 255 / 0.62)" stroke={INK} stroke-opacity="0.3" transform="rotate(-24 29 14)" />
+      <rect x="152" y="7" width="34" height="13" fill="rgb(235 226 255 / 0.62)" stroke={INK} stroke-opacity="0.3" transform="rotate(18 169 13)" />
+    </g>
+    <g class="arrow" fill="none" stroke={PAPER} stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M170 80 C 200 92, 214 118, 206 152" />
+      <path d="M195 141 L 206 155 L 216 142" />
+    </g>
+  </svg>
+</div>
+
+<style>
+  .sign { pointer-events: none; filter: drop-shadow(0 3px 0 rgb(13 7 32 / 0.45)); }
+  .sign .arrow { transition: opacity 0.3s ease; }
+  .sign .sparks { animation: sparks 2.4s ease-in-out infinite; }
+  @keyframes sparks { 50% { opacity: 0.35; } }
+  :global(html[data-tapes='picking']) .sign .arrow,
+  :global(html[data-tapes='loading']) .sign .arrow { opacity: 0; }
+  @media (prefers-reduced-motion: reduce) { .sign .sparks { animation: none; } }
+</style>
