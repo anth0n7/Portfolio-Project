@@ -28,6 +28,8 @@ export type Scene = {
   /** The "Projects" note, with its arrow down to the shelf. */
   sign: Box;
   glows: { lamp: Box; plus: Box; moon: Box; deck: Box };
+  /** On touch screens, where a small ring shows that Anthony and the bunny can be tapped (until they have been). */
+  rings: Record<'anthony' | 'bunny', { x: number; y: number }>;
   /** Lamp off: where the bulb goes dark, where the darkness centres, and the moonbeam's shape. */
   night: { bulb: Box; dim: string; beam: string };
 };
@@ -58,6 +60,7 @@ export const SCENES: Record<SceneName, Scene> = {
       moon: { x: 1062, y: 82, w: 120, h: 120 },
       deck: { x: 300, y: 540, w: 140, h: 95 },
     },
+    rings: { anthony: { x: 800, y: 500 }, bunny: { x: 1272, y: 745 } }, // his chest, the bunny's back
     night: { bulb: { x: 120, y: 290, w: 150, h: 120 }, dim: 'ellipse 40% 55% at 12% 42%', beam: 'polygon(47% 52%, 73% 52%, 86% 100%, 38% 100%)' },
   }),
   tall: make('tall', {
@@ -72,6 +75,7 @@ export const SCENES: Record<SceneName, Scene> = {
       moon: { x: 580, y: 362, w: 120, h: 120 },
       deck: { x: 140, y: 845, w: 110, h: 105 },
     },
+    rings: { anthony: { x: 470, y: 930 }, bunny: { x: 790, y: 1220 } },
     night: { bulb: { x: 70, y: 625, w: 130, h: 110 }, dim: 'ellipse 70% 32% at 14% 41%', beam: 'polygon(46% 50%, 77% 50%, 92% 100%, 32% 100%)' },
   }),
 };

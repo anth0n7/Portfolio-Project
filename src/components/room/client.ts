@@ -55,7 +55,20 @@ const onClick = (el: Element | null, act: () => void) =>
     if ((e as MouseEvent).detail <= 1) act();
   });
 
+// Touch screens show a small ring on Anthony and the bunny until each has been tapped, on any visit (RoomArt.astro).
+const FOUND = 'room-found';
+const found = new Set((localStorage.getItem(FOUND) ?? '').split(',').filter(Boolean));
+const showFound = () => found.forEach((id) => document.querySelectorAll<HTMLElement>(`[data-hotspot="${id}"]`).forEach((b) => (b.dataset.found = '')));
+showFound();
+
 function select(id: string) {
+  if ((id === 'anthony' || id === 'bunny') && !found.has(id)) {
+    found.add(id);
+    showFound();
+    try {
+      localStorage.setItem(FOUND, [...found].join(','));
+    } catch {} // storage may be off (private browsing): they show again next visit
+  }
   if (id === 'lamp') toggleLamp();
   else if (id === 'bunny') poke();
   else if (id === 'anthony') void glance();
@@ -102,13 +115,15 @@ onClick(soundButton, () => {
 // one shows at a time); both follow the same pose, and a picture without a map for an ear just skips it.
 const pets = [...document.querySelectorAll<HTMLElement>('[data-hotspot="bunny"]')];
 const eyes = pets.map((p) => p.querySelector<SVGElement>('.awake')!);
-const startles = pets.map((p) => p.querySelector<HTMLElement>('.startle')!);
+const startles = [...document.querySelectorAll<HTMLElement>('.startle')];
 const bends = pets.flatMap((p) => [...p.querySelectorAll<SVGElement>('[data-bend]')]);
 const pose = { breath: 0, lift: 0, earR: 0, earL: 0 };
+// How much of its breathing shows: none while its video plays, since the video starts and ends on the picture.
+const breathing = { k: 1 };
 const shown = new Map<SVGElement, string>();
 // The filter moves a pixel by half its scale at full strength.
 function drawPose() {
-  const want: Record<string, number> = { lift: pose.breath + pose.lift, earR: pose.earR, earL: pose.earL };
+  const want: Record<string, number> = { lift: pose.breath * breathing.k + pose.lift, earR: pose.earR, earL: pose.earL };
   for (const b of bends) {
     const v = (2 * want[b.dataset.bend!]).toFixed(2);
     if (v !== shown.get(b)) {
@@ -150,6 +165,14 @@ function sleep() {
 }
 
 function poke() {
+  if (busy.has('bunny')) return; // its video is playing
+  // Where there's a video of it waking up (art/room/look.py), that plays instead of the bending. Not while Anthony's
+  // plays: they overlap (its raised ears go over his knee), so then it bends.
+  if (!reduced && visibleLook('bunny') && !videoFailed && !isAwake() && !busy.has('anthony')) void wakeVideo();
+  else bend();
+}
+
+function bend() {
   if (isAwake()) {
     // Poked again while awake: an annoyed ear flick and a little hop.
     flick('earL', 4);
@@ -175,12 +198,13 @@ function poke() {
     .to({}, { duration: 2.2 });
 }
 
-// ---------- Anthony looks around when clicked ----------
-// A video made from the room picture (art/room/look.py), cropped to him and masked softly into the picture. It fades
-// in and out, since the video's first and last frames aren't quite the picture. He doesn't blink meanwhile (the
-// blink is drawn for the picture's face). The video loads once the page has, so the first click doesn't wait.
+// ---------- Videos: Anthony looks around, the bunny wakes up ----------
+// Each is made from the room picture (art/room/look.py), cropped to whoever moves and masked softly into the
+// picture. It starts and ends on the picture, and fades in and out on top. Anthony doesn't blink meanwhile (the
+// blink is drawn for the picture's face). The videos load once the page has, so the first click doesn't wait.
+type Who = 'anthony' | 'bunny';
 const looks = [...document.querySelectorAll<HTMLVideoElement>('.look')];
-const visibleLook = () => looks.find((l) => l.offsetParent !== null);
+const visibleLook = (who: Who) => looks.find((l) => l.dataset.look === who && l.offsetParent !== null);
 const ready = new Map<HTMLVideoElement, Promise<void>>();
 function loadVideo(el: HTMLVideoElement) {
   if (!ready.has(el)) {
@@ -194,26 +218,74 @@ function loadVideo(el: HTMLVideoElement) {
   }
   return ready.get(el)!;
 }
-addEventListener('load', () => setTimeout(() => visibleLook() && loadVideo(visibleLook()!).catch(() => {}), 1500));
+addEventListener('load', () =>
+  setTimeout(() => (['anthony', 'bunny'] as const).forEach((who) => {
+    const el = visibleLook(who);
+    if (el) loadVideo(el).catch(() => {});
+  }), 1500),
+);
 
-let looking: gsap.core.Timeline | null = null;
-let busy = false; // from the click until he's done (including any wait for the video)
-async function glance() {
-  const el = visibleLook();
-  if (!el || reduced || busy) return;
-  busy = true;
+/** Whose video is on, from the click until it's over (including any wait for the video): when it will be. */
+const busy = new Map<Who, Promise<void>>();
+
+/** Plays `who`'s video in the picture that's showing; resolves once it's playing, with its fade timeline (wrapped:
+ * a timeline is awaitable itself, and awaiting it would wait for the end). */
+async function playLook(who: Who): Promise<{ tl: gsap.core.Timeline } | null> {
+  const el = visibleLook(who);
+  if (!el || reduced || busy.has(who)) return null;
+  // Their hover glow goes meanwhile (CSS): it's drawn around the picture's pose.
+  const spot = [...document.querySelectorAll<HTMLElement>(`[data-hotspot="${who}"]`)].find((b) => b.offsetParent !== null);
+  let over!: () => void;
+  busy.set(who, new Promise<void>((resolve) => (over = resolve)));
+  const end = () => {
+    busy.delete(who);
+    if (spot) delete spot.dataset.video;
+    over();
+  };
   try {
     await loadVideo(el);
     el.currentTime = 0;
     await el.play();
   } catch {
-    busy = false;
-    return;
+    end();
+    return null;
   }
-  looking = gsap
-    .timeline({ onComplete: () => void (busy = false) })
+  if (spot) spot.dataset.video = '';
+  const tl = gsap
+    .timeline({ onComplete: end })
     .to(el, { opacity: 1, duration: 0.35 })
     .to(el, { opacity: 0, duration: 0.45 }, el.duration - 0.2);
+  return { tl };
+}
+
+let looking: gsap.core.Timeline | null = null;
+async function glance() {
+  // His video and the bunny's overlap (its raised ears go over his knee), so he waits for it to settle back down.
+  await busy.get('bunny');
+  looking = (await playLook('anthony'))?.tl ?? looking;
+}
+
+// The bunny's video: startled awake, a grumpy look round, and back to sleep. The "!" pops as its eyes open.
+const EYES_OPEN = 0.375; // seconds into either picture's video (frame 9 of 24 a second)
+let videoFailed = false;
+async function wakeVideo() {
+  const tl = (await playLook('bunny'))?.tl;
+  if (!tl) {
+    // It couldn't load or play: wake it by bending instead, from now on.
+    videoFailed = true;
+    bend();
+    return;
+  }
+  setAwake(true);
+  // Its video goes over its art and starts on the picture, so it stops breathing meanwhile (or its edge would tear).
+  gsap.to(breathing, { k: 0, duration: 0.3, overwrite: true });
+  // Sitting up, its head is higher than when it only lifts it, so the "!" pops higher: between its raised ears.
+  tl.fromTo(startles, { opacity: 0, scale: 0.4, y: '-80%' }, { opacity: 1, scale: 1, y: '-120%', duration: 0.22, ease: 'back.out(3)' }, EYES_OPEN)
+    .to(startles, { opacity: 0, y: '-150%', duration: 0.5, ease: 'sine.in' }, EYES_OPEN + 1)
+    .call(() => {
+      setAwake(false);
+      gsap.to(breathing, { k: 1, duration: 1.2, overwrite: true });
+    });
 }
 
 // ---------- Anthony blinks now and then ----------

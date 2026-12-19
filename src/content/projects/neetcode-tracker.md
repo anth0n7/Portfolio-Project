@@ -12,6 +12,16 @@ highlights:
 tech: [Next.js, TypeScript, SQLite, Drizzle ORM, Electron, Tailwind CSS, Vitest]
 links:
   - { label: GitHub, href: "https://github.com/anth0n7/neetcode-tracker" }
+gallery:
+  - src: ../../assets/projects/neetcode-today.png
+    alt: "The Today page: problems due for review, each with Needed solution, Struggled and Easy buttons"
+    caption: "Today. The problems due for review, each logged with one of three buttons."
+  - src: ../../assets/projects/neetcode-problems.png
+    alt: "The Arrays & Hashing group opened up: each problem with its difficulty, status (Mastered or New) and next review date"
+    caption: "All 250 problems, grouped by pattern, each with its status and next review date."
+  - src: ../../assets/projects/neetcode-progress.png
+    alt: "The Progress page: 31 of 250 solved, a chart of attempts over the last 7 days, and progress for each pattern"
+    caption: "Progress: problems solved, attempts per day, and how far along each pattern is."
 ---
 
 ## Why I built it
