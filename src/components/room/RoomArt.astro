@@ -286,9 +286,9 @@ const flicker = s.lights.map((l, i) => ({ ...l, dur: 13 + ((i * 7) % 11) * 1.7, 
     pointer-events: none;
   }
 
-  /* ---------- Touch screens: a small ring on Anthony and the bunny, until each has been tapped ---------- */
+  /* ---------- Touch screens: a small ring on Anthony and the bunny, showing they can be tapped ---------- */
   /* (With a mouse, their glow and note show on hover instead.) It fades in once the room has settled, and goes
-     while their video plays or the bunny's awake. client.ts marks them data-found once tapped, for good. */
+     only while their video plays or the bunny's awake. */
   .ring { display: none; position: absolute; width: 0; height: 0; pointer-events: none; transition: opacity 0.3s ease; }
   @media (hover: none) { .ring { display: block; animation: ring-in 0.8s ease 2s backwards; } }
   .ring::before, .ring::after { content: ''; position: absolute; border-radius: 50%; }
@@ -296,7 +296,6 @@ const flicker = s.lights.map((l, i) => ({ ...l, dur: 13 + ((i * 7) % 11) * 1.7, 
   .ring::after { inset: -8px; border: 1px solid rgb(236 226 255 / 0.45); animation: ring 2.6s ease-out infinite; }
   @keyframes ring-in { from { opacity: 0; } }
   @keyframes ring { 0% { scale: 0.4; opacity: 0; } 20% { opacity: 1; } 100% { scale: 1.25; opacity: 0; } }
-  .obj[data-found] .ring { display: none; }
   .obj[data-video] .ring, .pet[data-awake] .ring { opacity: 0; }
 
   @media (prefers-reduced-motion: reduce) {

@@ -28,7 +28,7 @@ export type Scene = {
   /** The "Projects" note, with its arrow down to the shelf. */
   sign: Box;
   glows: { lamp: Box; plus: Box; moon: Box; deck: Box };
-  /** On touch screens, where a small ring shows that Anthony and the bunny can be tapped (until they have been). */
+  /** On touch screens, where a small ring shows that Anthony and the bunny can be tapped. */
   rings: Record<'anthony' | 'bunny', { x: number; y: number }>;
   /** Lamp off: where the bulb goes dark, where the darkness centres, and the moonbeam's shape. */
   night: { bulb: Box; dim: string; beam: string };

@@ -44,7 +44,7 @@ What it shows:
 
 ## How it works
 
-1. **Browse.** Tapes sit on the shelf and beside the player. Clickable objects have hover and focus states (a glow and a taped note, like "Look around" over Anthony and "Poke it" over the bunny), so it's obvious what can be clicked without any invisible buttons. Touch screens can't hover, so there a small pulsing ring sits on Anthony and on the bunny until each has been tapped (remembered between visits). A taped "Projects" note points at the shelf; the note itself isn't clickable, because the shelf is.
+1. **Browse.** Tapes sit on the shelf and beside the player. Clickable objects have hover and focus states (a glow and a taped note, like "Look around" over Anthony and "Poke it" over the bunny), so it's obvious what can be clicked without any invisible buttons. Touch screens can't hover, so there a small pulsing ring always sits on Anthony and on the bunny (it only goes while their video plays). A taped "Projects" note points at the shelf; the note itself isn't clickable, because the shelf is.
 2. **Select.** The visitor clicks a tape.
 3. **Load and play.** The tape goes into the player, where it tilts and is clipped to the painted cassette window and tinted like its glowing glass. The player animates, and the music starts. That click is also the one browsers require before playing audio.
 4. **Explore.** A project panel opens with a summary and links first, then the tech stack, screenshots, the GitHub link and the live demo. The tape's reels spin while it's open.

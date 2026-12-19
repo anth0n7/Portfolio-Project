@@ -55,20 +55,7 @@ const onClick = (el: Element | null, act: () => void) =>
     if ((e as MouseEvent).detail <= 1) act();
   });
 
-// Touch screens show a small ring on Anthony and the bunny until each has been tapped, on any visit (RoomArt.astro).
-const FOUND = 'room-found';
-const found = new Set((localStorage.getItem(FOUND) ?? '').split(',').filter(Boolean));
-const showFound = () => found.forEach((id) => document.querySelectorAll<HTMLElement>(`[data-hotspot="${id}"]`).forEach((b) => (b.dataset.found = '')));
-showFound();
-
 function select(id: string) {
-  if ((id === 'anthony' || id === 'bunny') && !found.has(id)) {
-    found.add(id);
-    showFound();
-    try {
-      localStorage.setItem(FOUND, [...found].join(','));
-    } catch {} // storage may be off (private browsing): they show again next visit
-  }
   if (id === 'lamp') toggleLamp();
   else if (id === 'bunny') poke();
   else if (id === 'anthony') void glance();
