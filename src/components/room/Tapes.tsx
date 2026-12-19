@@ -30,6 +30,19 @@ type Phase = 'idle' | 'picking' | 'loading' | 'open' | 'ejecting';
 const scene = () => activeScene();
 const at = (b: Box) => atIn(b, scene());
 const topOf = (y: number) => `${(y / scene().H) * 100}%`;
+/** Where tape i lines up when the shelf is opened. The picture covers the screen, so on a screen wider than the
+ *  picture for its height (a tablet held upright) its bottom is cut off: then the row moves up to stay on screen,
+ *  above the hint bar. */
+function pickerSlot(i: number, count: number): Box {
+  const s = scene();
+  const slot = s.pickerSlot(i);
+  const room = document.querySelector('.room-scene')?.getBoundingClientRect();
+  if (!room?.height) return slot;
+  const bar = document.querySelector('footer.room-ui')?.getBoundingClientRect().top ?? innerHeight;
+  const lowest = s.pickerSlot(count - 1);
+  const limit = ((Math.min(bar, innerHeight) - 8 - room.top) / room.height) * s.H;
+  return { ...slot, y: slot.y + Math.min(0, limit - (lowest.y + lowest.h)) };
+}
 /** The room object with this id in the picture that's showing. */
 const hotspot = (id: string) =>
   [...document.querySelectorAll<HTMLElement>(`[data-hotspot="${id}"]`)].find((e) => e.offsetParent !== null);
@@ -124,7 +137,7 @@ export default function Tapes({ tapes }: { tapes: Tape[] }) {
       gsap.killTweensOf(all());
       tapes.forEach((t, i) => {
         const p = phaseRef.current;
-        const here = p === 'picking' ? s.pickerSlot(i) : currentRef.current === t.slug && p !== 'idle' ? s.DECK : s.SHELF_HOME;
+        const here = p === 'picking' ? pickerSlot(i, tapes.length) : currentRef.current === t.slug && p !== 'idle' ? s.DECK : s.SHELF_HOME;
         gsap.set(el(t.slug), { ...at(here), rotation: 0, scale: 1 });
       });
     };
@@ -142,8 +155,8 @@ export default function Tapes({ tapes }: { tapes: Tape[] }) {
       duration: 0.45 * k(),
       stagger: 0.07 * k(),
       ease: 'back.out(1.4)',
-      left: (i: number) => at(scene().pickerSlot(i)).left,
-      top: (i: number) => at(scene().pickerSlot(i)).top,
+      left: (i: number) => at(pickerSlot(i, tapes.length)).left,
+      top: (i: number) => at(pickerSlot(i, tapes.length)).top,
       width: at(scene().pickerSlot(0)).width,
       height: at(scene().pickerSlot(0)).height,
       autoAlpha: 1,

@@ -34,7 +34,7 @@ What it shows:
 
 ### Making the layers
 
-`art/room/layers.py` makes the layers straight from both reference pictures (wide and tall), each with its own hand-measured positions: the player, its speakers, the lamp and the shelf (for hover highlights), the bunny's awake face, Anthony's closed eyes, and each object's outline, so clicks land on the object rather than its bounding box. Run it again after changing the reference.
+`art/room/layers.py` makes the layers straight from both reference pictures (wide and tall), each with its own hand-measured positions: the player, its speakers, the lamp and the shelf (for hover highlights), the bunny's awake face, Anthony's closed eyes and his faint hover glow (along his outline, traced by `art/room/outline.py`), and each object's outline, so clicks land on the object rather than its bounding box. Run it again after changing the reference.
 
 **Nothing is cut out of the background.** Cutting a piece out leaves a hole that has to be filled with made-up picture, and that is what made the first bunny ear look like a cut-out. Instead:
 - **The bunny** moves by gently bending the picture around it, with an SVG displacement filter. `layers.py` writes one "bend map" per movement: its head lifting (breathing, waking up) and each ear's tip sliding out along the ear. These movements only cover things, never uncover them, so nothing behind the bunny has to be invented.
@@ -44,7 +44,7 @@ What it shows:
 
 ## How it works
 
-1. **Browse.** Tapes sit on the shelf and beside the player. Clickable objects have hover and focus states, so it's obvious what can be clicked without any invisible buttons. A taped "Projects" note points at the shelf; the note itself isn't clickable, because the shelf is.
+1. **Browse.** Tapes sit on the shelf and beside the player. Clickable objects have hover and focus states (a glow and a taped note, like "Look around" over Anthony and "Poke it" over the bunny), so it's obvious what can be clicked without any invisible buttons. Touch screens can't hover, so there a small pulsing ring sits on Anthony and on the bunny until each has been tapped (remembered between visits). A taped "Projects" note points at the shelf; the note itself isn't clickable, because the shelf is.
 2. **Select.** The visitor clicks a tape.
 3. **Load and play.** The tape goes into the player, where it tilts and is clipped to the painted cassette window and tinted like its glowing glass. The player animates, and the music starts. That click is also the one browsers require before playing audio.
 4. **Explore.** A project panel opens with a summary and links first, then the tech stack, screenshots, the GitHub link and the live demo. The tape's reels spin while it's open.
@@ -56,7 +56,7 @@ Each project has its own link that opens the room with that tape selected. The s
 
 **The sidekick:** it breathes while asleep. When it's clicked, an ear twitches, then it lifts its head, opens its eyes and stretches, before slowly falling asleep again. It sometimes reacts while visitors browse. It should feel like a pet living in the room, not a button shaped like an animal.
 
-**Anthony** looks around the room when clicked, on wide screens (2026-12-18). It plays a video made with Hailuo's image-to-video tool, starting from the room picture so it's the same art (`docs/redesign/room/anthony-look/video.mp4`, built by `art/room/look.py`). Drawings of him made separately looked pasted on, and bending only moved his eyes. Phones need a second video made from `reference-tall.png`; a video of the bunny waking up, startled and grumpy, would replace its bending animation the same way. Anthony blinks every few seconds. Clicking his name in the corner puts away any open tape, without reloading the page.
+**Anthony** looks around the room when clicked, in both pictures (wide 2026-12-18, tall 2026-12-18). It plays a video made with Hailuo's image-to-video tool, starting from the room picture so it's the same art (`docs/redesign/room/videos/`, built by `art/room/look.py`). Drawings of him made separately looked pasted on, and bending only moved his eyes. **The bunny** wakes up the same way, in both pictures: startled, a grumpy look round, then back to sleep, with its "!" popping as its eyes open. The two videos overlap (its raised ears go over Anthony's knee), so they take turns: poked while Anthony looks around, the bunny wakes by bending instead, and Anthony clicked during the bunny's video looks around once it's back asleep. Anthony blinks every few seconds. Clicking his name in the corner puts away any open tape, without reloading the page.
 
 **Small surprises:** the lamp (or the moon button in the corner) switches the light off: the room dims and moonlight falls through the window. Lit windows in the skyline go dark now and then. While a tape plays, the deck glows and the speakers pump.
 

@@ -34,16 +34,25 @@ const petGlow = await webp('bunny-glow');
 const MAPS: Record<string, string> = { lift: 'bunny-lift', earR: 'bunny-ear-r', earL: 'bunny-ear-l' };
 const bends = s.bends.map((id) => ({ id, map: file(MAPS[id]).src }));
 const filterId = `pet-bend-${s.name}`;
-// Anthony looking around (art/room/look.py): a video made from this picture, cropped to him and the still room just
-// around him, with a mask that softens its edge into the picture. client.ts plays it. Only pictures with a video
-// have it, and only they make him clickable.
+// Anthony looking around and the bunny waking up (art/room/look.py): videos made from this picture, each cropped to
+// whoever moves and the still room just around them, with a mask that softens its edge into the picture. client.ts
+// plays them. Only pictures with Anthony's video make him clickable; without the bunny's, it bends instead.
 type Look = Box & { frames: number; fps: number };
-const look = (lookData as Record<string, Look>)[s.name];
 const lookVideos = import.meta.glob<string>('../../assets/room/look/*.mp4', { eager: true, query: '?url', import: 'default' });
 const lookMasks = import.meta.glob<ImageMetadata>('../../assets/room/look/*-mask.png', { eager: true, import: 'default' });
-const lookVideo = look && lookVideos[`../../assets/room/look/${s.name}.mp4`];
-const lookMask = look && lookMasks[`../../assets/room/look/${s.name}-mask.png`].src;
+function video(who: 'anthony' | 'bunny') {
+  const box = (lookData as Record<string, Record<string, Look>>)[who]?.[s.name];
+  if (!box) return null;
+  const name = `../../assets/room/look/${who}-${s.name}`;
+  const mask = lookMasks[`${name}-mask.png`].src;
+  return { who, src: lookVideos[`${name}.mp4`], style: `${place(box)};mask-image:url(${mask});-webkit-mask-image:url(${mask})` };
+}
+const look = video('anthony');
+const wake = video('bunny');
 const anthony = L('anthony');
+/** A ring's spot (scene.ts), as a position inside its thing's box. */
+const ringAt = (who: 'anthony' | 'bunny', box: Box) =>
+  `left:${(((s.rings[who].x - box.x) / box.w) * 100).toFixed(2)}%;top:${(((s.rings[who].y - box.y) / box.h) * 100).toFixed(2)}%`;
 // A few lit windows in the skyline go dark now and then, each on its own slow cycle.
 const flicker = s.lights.map((l, i) => ({ ...l, dur: 13 + ((i * 7) % 11) * 1.7, delay: -((i * 5.3) % 13) }));
 ---
@@ -52,18 +61,7 @@ const flicker = s.lights.map((l, i) => ({ ...l, dur: 13 + ((i * 7) % 11) * 1.7, 
     <source media={otherScreens} srcset={BLANK} />
     <img src={plate.src} srcset={plate.srcSet.attribute} sizes={s.name === 'wide' ? 'max(100vw, 177.7svh)' : 'max(100vw, 56.3svh)'} alt="" class="plate" fetchpriority="high" draggable="false" />
   </picture>
-  {look && (
-    <video
-      class="look"
-      data-src={lookVideo}
-      muted
-      playsinline
-      disablepictureinpicture
-      preload="none"
-      style={`${place(look)};mask-image:url(${lookMask});-webkit-mask-image:url(${lookMask})`}
-      aria-hidden="true"
-    ></video>
-  )}
+  {look && <video class="look" data-look={look.who} data-src={look.src} muted playsinline disablepictureinpicture preload="none" style={look.style} aria-hidden="true"></video>}
   <Image src={file('anthony-blink')} alt="" class="blink" data-blink style={place(L('anthony-blink'))} />
 
   <!-- Light in the room -->
@@ -84,7 +82,9 @@ const flicker = s.lights.map((l, i) => ({ ...l, dur: 13 + ((i * 7) % 11) * 1.7, 
 
   {look && (
     <button type="button" class="obj" data-hotspot="anthony" aria-label="Anthony. Make him look around." style={place(anthony)}>
+      <Image src={file('anthony-glow')} alt="" class="anthony-glow" style={within(L('anthony-glow'), anthony)} />
       <svg class="hit" viewBox={`0 0 ${anthony.w} ${anthony.h}`} preserveAspectRatio="none" aria-hidden="true"><polygon points={anthony.hit} /></svg>
+      <span class="ring" style={ringAt('anthony', anthony)} aria-hidden="true"></span>
       <span class="tip" aria-hidden="true">Look around</span>
     </button>
   )}
@@ -115,14 +115,19 @@ const flicker = s.lights.map((l, i) => ({ ...l, dur: 13 + ((i * 7) % 11) * 1.7, 
       </g>
     </svg>
     <span class="zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span>
-    <span class="startle" aria-hidden="true" style={startleAt}>!</span>
     <svg class="hit" viewBox={`0 0 ${bunny.w} ${bunny.h}`} preserveAspectRatio="none" aria-hidden="true"><polygon points={bunny.hit} /></svg>
+    <span class="ring" style={ringAt('bunny', bunny)} aria-hidden="true"></span>
+    <span class="tip" aria-hidden="true">Poke it</span>
   </button>
 
   <button type="button" class="obj" data-hotspot="shelf" aria-label="Shelf of tapes: projects" style={place(L('shelf'))}>
     <Image src={file('shelf')} alt="" class="hl" />
     <svg class="hit" viewBox={`0 0 ${L('shelf').w} ${L('shelf').h}`} preserveAspectRatio="none" aria-hidden="true"><polygon points={L('shelf').hit} /></svg>
   </button>
+  <!-- Awake, the bunny sits up in front of the shelf, so its video goes over the shelf's highlight. -->
+  {wake && <video class="look" data-look={wake.who} data-src={wake.src} muted playsinline disablepictureinpicture preload="none" style={wake.style} aria-hidden="true"></video>}
+  <!-- The "!" when the bunny is woken, over its video. It's placed in the bunny's box. -->
+  <div class="startle-box" style={place(bunny)} aria-hidden="true"><span class="startle" style={startleAt}>!</span></div>
   <Sign style={place(s.sign)} />
 
   <!-- Lamp off: the room dims (the bunny and sign too), the bulb goes dark, and moonlight falls through the window -->
@@ -182,6 +187,12 @@ const flicker = s.lights.map((l, i) => ({ ...l, dur: 13 + ((i * 7) % 11) * 1.7, 
      instead (data-tapped, set briefly by client.ts). */
   .obj:focus-visible :global(.hl), .obj[data-tapped] :global(.hl) { opacity: 1; }
   @media (hover: hover) { .obj:hover :global(.hl) { opacity: 1; } }
+  /* Anthony's is fainter, just outside his outline (art/room/layers.py). It goes while his video plays: it's drawn
+     around the picture's pose. */
+  .obj :global(.anthony-glow) { position: absolute; max-width: none; opacity: 0; transition: opacity 0.2s ease; pointer-events: none; }
+  .obj:focus-visible :global(.anthony-glow), .obj[data-tapped] :global(.anthony-glow) { opacity: 1; }
+  @media (hover: hover) { .obj:hover :global(.anthony-glow) { opacity: 1; } }
+  .obj[data-video] :global(.anthony-glow) { opacity: 0; }
   .obj:focus-visible .hit polygon { stroke: rgb(214 196 255 / 0.9); stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-dasharray: 5 4; }
 
   .tip {
@@ -215,7 +226,9 @@ const flicker = s.lights.map((l, i) => ({ ...l, dur: 13 + ((i * 7) % 11) * 1.7, 
     background: rgb(230 220 255 / 0.55);
     border: 1px solid rgb(13 7 32 / 0.25);
   }
-  .obj:hover .tip, .obj:focus-visible .tip { opacity: 1; translate: -50% 0; }
+  /* Like the glow: with a real pointer only, or a tap would leave the note stuck up over what happens. */
+  .obj:focus-visible .tip { opacity: 1; translate: -50% 0; }
+  @media (hover: hover) { .obj:hover .tip { opacity: 1; translate: -50% 0; } }
 
   .speaker { position: absolute; pointer-events: none; }
   :global(html[data-playing]:not([data-music-off])) .speaker { animation: pump 0.42s ease-in-out infinite alternate; }
@@ -231,6 +244,11 @@ const flicker = s.lights.map((l, i) => ({ ...l, dur: 13 + ((i * 7) % 11) * 1.7, 
   .pet-glow { opacity: 0; transition: opacity 0.2s ease; }
   .pet:focus-visible .pet-glow, .pet[data-tapped] .pet-glow { opacity: 1; }
   @media (hover: hover) { .pet:hover .pet-glow { opacity: 1; } }
+  /* While its video plays, the glow (drawn around it asleep) would outline a bunny that isn't there. */
+  .pet[data-video] .pet-glow { opacity: 0; }
+  /* Its note sits over its head, clear of the zzz. Awake, its ears and the "!" are there, so the note goes. */
+  .pet .tip { left: 38%; }
+  .pet[data-awake] .tip { opacity: 0; }
 
   .zzz { position: absolute; left: 60%; top: -6%; width: 20%; height: 50%; pointer-events: none; transition: opacity 0.4s ease; }
   .zzz i {
@@ -254,6 +272,7 @@ const flicker = s.lights.map((l, i) => ({ ...l, dur: 13 + ((i * 7) % 11) * 1.7, 
   }
   .pet[data-awake] .zzz { opacity: 0; }
   /* The "!" when it's woken, in the same lettering as its zzz. client.ts pops it. */
+  .startle-box { pointer-events: none; }
   .startle {
     position: absolute;
     translate: -50% 0;
@@ -267,8 +286,21 @@ const flicker = s.lights.map((l, i) => ({ ...l, dur: 13 + ((i * 7) % 11) * 1.7, 
     pointer-events: none;
   }
 
+  /* ---------- Touch screens: a small ring on Anthony and the bunny, until each has been tapped ---------- */
+  /* (With a mouse, their glow and note show on hover instead.) It fades in once the room has settled, and goes
+     while their video plays or the bunny's awake. client.ts marks them data-found once tapped, for good. */
+  .ring { display: none; position: absolute; width: 0; height: 0; pointer-events: none; transition: opacity 0.3s ease; }
+  @media (hover: none) { .ring { display: block; animation: ring-in 0.8s ease 2s backwards; } }
+  .ring::before, .ring::after { content: ''; position: absolute; border-radius: 50%; }
+  .ring::before { inset: -2px; background: radial-gradient(circle, rgb(240 232 255 / 0.6) 40%, rgb(196 160 255 / 0)); box-shadow: 0 0 3px rgb(196 160 255 / 0.5); }
+  .ring::after { inset: -8px; border: 1px solid rgb(236 226 255 / 0.45); animation: ring 2.6s ease-out infinite; }
+  @keyframes ring-in { from { opacity: 0; } }
+  @keyframes ring { 0% { scale: 0.4; opacity: 0; } 20% { opacity: 1; } 100% { scale: 1.25; opacity: 0; } }
+  .obj[data-found] .ring { display: none; }
+  .obj[data-video] .ring, .pet[data-awake] .ring { opacity: 0; }
+
   @media (prefers-reduced-motion: reduce) {
-    .glow, .window-light, .speaker, .zzz i { animation: none !important; }
+    .glow, .window-light, .speaker, .zzz i, .ring, .ring::after { animation: none !important; }
     .zzz i:nth-child(3) { opacity: 0.8; translate: 40% -80%; }
   }
 </style>

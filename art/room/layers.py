@@ -87,6 +87,8 @@ SCENES = {
                                                            (612, 1284), (614, 1306), (640, 1316), (708, 1316), (712, 1283),
                                                            (737, 1268), (745, 1240), (752, 1208)]),
             },
+            # Anthony's leg and shoe, just above and left of its ear: he moves there in his own video (look.py).
+            "clear": [(560, 1120), (780, 1120), (780, 1180), (640, 1320), (560, 1320)],
             "face": (742, 1259, 868, 1290), "closed": [(745, 1262, 783, 1284), (819, 1265, 865, 1286)],
             "eyes": [(764, 1275), (842, 1277)], "eye_size": 0.78,
         },
@@ -116,6 +118,20 @@ SCENES = {
 def smoothstep(a, b, v):
     t = np.clip((v - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)
+
+
+def hover_glow(mask):
+    """Anthony's and the bunny's hover glow, as RGBA (0-255 colour, 0-1 alpha): a faint lavender halo just outside
+    their outline, with a thin light rim on it. Fainter than the objects' highlights: a brighter one looked like a
+    sticker on them."""
+    m = mask.astype(np.float64)
+    halo = np.clip(ndi.gaussian_filter(m, 6) * 2, 0, 1) * ~mask
+    white = np.clip((ndi.gaussian_filter(m, 1) - m) * 2.2, 0, 1) * ~mask * 0.32
+    glow = np.zeros(mask.shape + (4,))
+    glow[..., :3] = (196, 160, 255)
+    glow[..., :3] = glow[..., :3] * (1 - white[..., None]) + 255 * white[..., None]
+    glow[..., 3] = np.maximum(halo * 0.5, white)
+    return glow
 
 
 def hang_posters(img, spec):
@@ -226,21 +242,19 @@ def build(scene, spec):
         save_map(name, w * ux, w * uy)
     manifest["bends"] = ["lift"] + [{"bunny-ear-r": "earR", "bunny-ear-l": "earL"}[n] for n in b["ears"]]
 
-    art = np.dstack([pic, (art_alpha * 255).astype(np.uint8)])
+    # Its art leaves out anything "clear" near it (up to its outline), so a video playing underneath shows there.
+    shown = art_alpha
+    if b.get("clear"):
+        clear = poly_mask(b["clear"]) & ~bunny
+        shown = art_alpha * (1 - ndi.gaussian_filter(clear.astype(np.float64), 1))
+    art = np.dstack([pic, (shown * 255).astype(np.uint8)])
     Image.fromarray(art[ay0:ay1, ax0:ax1]).save(os.path.join(out, "bunny-art.png"), optimize=True)
     manifest["layers"]["bunny-art"] = {"x": int(ax0), "y": int(ay0), "w": int(ax1 - ax0), "h": int(ay1 - ay0)}
 
-    # Hover: the bunny lights up a little and glows along its outline, like the other things in the room.
-    rim = np.clip(ndi.gaussian_filter(bunny.astype(np.float64), 1.2) - bunny, 0, 1) * 2.2
-    halo = ndi.gaussian_filter(ndi.binary_dilation(bunny, iterations=2).astype(np.float64), 6) * ~bunny
-    glow = np.zeros((H, W, 4))
-    glow[..., :3] = (196, 160, 255)
-    glow[..., 3] = np.clip(halo * 1.5, 0, 0.85)
-    glow[bunny] = (236, 226, 255, 0.11)
-    white = np.clip(rim, 0, 0.55)
-    glow[..., :3] = glow[..., :3] * (1 - white[..., None]) + 255 * white[..., None]
-    glow[..., 3] = np.maximum(glow[..., 3], white) * art_alpha
-    glow8 = np.dstack([glow[..., :3], glow[..., 3:] * 255]).clip(0, 255).astype(np.uint8)
+    # Hover: the same faint glow as Anthony's, along its outline (inside its art, so it bends with it).
+    glow = hover_glow(bunny)
+    glow[..., 3] *= art_alpha
+    glow8 = np.dstack([glow[..., :3], glow[..., 3:] * 255]).round().clip(0, 255).astype(np.uint8)
     Image.fromarray(glow8[ay0:ay1, ax0:ax1]).save(os.path.join(out, "bunny-glow.png"), optimize=True)
 
     # Awake face: erase the closed-eye lines, then draw open, sleepy eyes in the same ink.
@@ -306,6 +320,15 @@ def build(scene, spec):
     save_layer("anthony-blink", ndi.binary_dilation(opening, iterations=3), source=canvas, feather=1.2)
 
     save_layer("anthony", poly_mask(a["body"]), keep=False)  # only its outline is used, for the click area
+
+    # Hover: a faint glow just outside his outline (traced by outline.py).
+    him = np.asarray(Image.open(os.path.join(ROOT, "art", "room", "outlines", f"anthony-{scene}.png"))) > 127
+    glow = hover_glow(him)
+    ys, xs = np.nonzero(glow[..., 3] > 1 / 255)
+    gx0, gy0, gx1, gy1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+    glow8 = np.dstack([glow[..., :3], glow[..., 3:] * 255]).round().clip(0, 255).astype(np.uint8)
+    Image.fromarray(glow8[gy0:gy1, gx0:gx1]).save(os.path.join(out, "anthony-glow.png"), optimize=True)
+    manifest["layers"]["anthony-glow"] = {"x": int(gx0), "y": int(gy0), "w": int(gx1 - gx0), "h": int(gy1 - gy0)}
 
     # --- Objects that light up on hover --------------------------------------------------------------
     save_layer("player", poly_mask(spec["player"]))
